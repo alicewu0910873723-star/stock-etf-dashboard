@@ -1,0 +1,1534 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>股票市場與 ETF 追蹤儀表板</title>
+  <meta name="description" content="追蹤台股與美股 ETF 的最新收盤價、漲跌、MA5/MA20 與近 30 天走勢。" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --bg-accent: #eef2ff;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --surface-3: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-soft: #64748b;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --primary-soft: #eef2ff;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      --input-bg: #ffffff;
+      --input-border: #cbd5e1;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+      --danger-text: #b91c1c;
+      --success-bg: #ecfdf5;
+      --success-border: #a7f3d0;
+      --success-text: #065f46;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --warn-text: #92400e;
+      --info-bg: #eff6ff;
+      --info-border: #bfdbfe;
+      --info-text: #1e40af;
+      --chart-close: #1e293b;
+      --chart-ma5: #f59e0b;
+      --chart-grid: rgba(148, 163, 184, 0.18);
+      --chart-tick: #64748b;
+      --chart-tooltip-bg: #ffffff;
+      --chart-tooltip-text: #0f172a;
+      --empty-bg: #ffffff;
+    }
+    body[data-theme="dark"] {
+      --bg: #0b1220;
+      --bg-accent: #111a2e;
+      --surface: #121b2e;
+      --surface-2: #172238;
+      --surface-3: #0f1729;
+      --border: #24324a;
+      --border-strong: #365072;
+      --text: #e5eefb;
+      --text-muted: #c3d2e6;
+      --text-soft: #93a7c2;
+      --primary: #6366f1;
+      --primary-hover: #818cf8;
+      --primary-soft: #1e2a4a;
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+      --input-bg: #0f1729;
+      --input-border: #365072;
+      --danger-bg: #3a171a;
+      --danger-border: #7f2a30;
+      --danger-text: #fca5a5;
+      --success-bg: #102a22;
+      --success-border: #1f5a45;
+      --success-text: #86efac;
+      --warn-bg: #2f2410;
+      --warn-border: #6b4f1d;
+      --warn-text: #fcd34d;
+      --info-bg: #14233b;
+      --info-border: #2a4a7a;
+      --info-text: #bfdbfe;
+      --chart-close: #e2e8f0;
+      --chart-ma5: #fbbf24;
+      --chart-grid: rgba(148, 163, 184, 0.16);
+      --chart-tick: #93a7c2;
+      --chart-tooltip-bg: #0f1729;
+      --chart-tooltip-text: #e5eefb;
+      --empty-bg: #121b2e;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .surface { background: var(--surface); border-color: var(--border); box-shadow: var(--shadow); }
+    .surface-2 { background: var(--surface-2); border-color: var(--border); }
+    .surface-3 { background: var(--surface-3); border-color: var(--border); }
+    .text-main { color: var(--text); }
+    .text-muted { color: var(--text-muted); }
+    .text-soft { color: var(--text-soft); }
+    .border-main { border-color: var(--border); }
+    .btn-primary {
+      background: var(--primary); color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border-strong);
+    }
+    .btn-secondary:hover { background: var(--surface-2); }
+    .input-main {
+      background: var(--input-bg); color: var(--text); border: 1px solid var(--input-border);
+    }
+    .input-main::placeholder { color: var(--text-soft); }
+    .input-main:focus { outline: none; box-shadow: 0 0 0 3px rgba(99,102,241,0.2); border-color: #818cf8; }
+    .badge-soft { background: var(--surface-3); color: var(--text-muted); border: 1px solid var(--border); }
+    .skeleton {
+      background: linear-gradient(90deg, rgba(148,163,184,0.15) 25%, rgba(148,163,184,0.28) 37%, rgba(148,163,184,0.15) 63%);
+      background-size: 400% 100%;
+      animation: shimmer 1.3s infinite;
+      border-radius: 0.5rem;
+    }
+    @keyframes shimmer {
+      0% { background-position: 100% 0; }
+      100% { background-position: 0 0; }
+    }
+    .chart-wrap { position: relative; height: 220px; width: 100%; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .msg-success { background: var(--success-bg); border-color: var(--success-border); color: var(--success-text); }
+    .msg-error { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text); }
+    .msg-info { background: var(--info-bg); border-color: var(--info-border); color: var(--info-text); }
+    .msg-warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+    .toggle-group { background: var(--surface-3); border: 1px solid var(--border); }
+    .toggle-btn { color: var(--text-muted); }
+    .toggle-btn.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.08); border: 1px solid var(--border-strong); }
+    .remove-btn { color: var(--text-soft); border: 1px solid transparent; }
+    .remove-btn:hover { color: #ef4444; background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.2); }
+    .target-input { background: var(--input-bg); color: var(--text); border: 1px solid var(--input-border); }
+    .target-input::placeholder { color: var(--text-soft); }
+    .target-input:focus { outline: none; border-color: #818cf8; box-shadow: 0 0 0 2px rgba(99,102,241,0.15); }
+  </style>
+</head>
+<body class="min-h-screen" data-theme="light">
+  <div class="max-w-7xl mx-auto px-4 py-6 md:py-8">
+    <!-- Header -->
+    <header class="mb-6">
+      <div class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+        <div>
+          <p class="inline-flex items-center gap-2 text-sm font-medium px-3 py-1 rounded-full mb-3" style="background:var(--primary-soft); color:var(--primary); border:1px solid var(--border);">
+            <span class="w-2 h-2 rounded-full" style="background:var(--primary)"></span>
+            台股 / 美股 ETF 一眼看懂
+          </p>
+          <h1 class="text-2xl md:text-3xl font-bold tracking-tight text-main">股票市場與 ETF 追蹤儀表板</h1>
+          <p class="mt-2 text-sm md:text-base text-muted">追蹤自選股即時報價、MA5/MA20 與近 30 天走勢。自選清單與設定會保存在本機瀏覽器。</p>
+        </div>
+        <div class="surface border rounded-2xl px-4 py-3 text-sm">
+          <div class="text-muted">頁面時間：<span id="pageTime" class="font-medium text-main tabular-nums">--</span></div>
+          <div class="mt-1 text-muted">狀態：<span id="globalStatus" class="font-medium text-main">準備載入</span></div>
+          <div class="mt-1 text-muted">儲存狀態：<span id="storageStatus" class="font-medium text-main">檢查中…</span></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Controls -->
+    <section class="surface border rounded-2xl p-4 md:p-5 mb-6">
+      <div class="flex flex-col gap-4">
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-end">
+          <div class="flex-1">
+            <label for="symbolInput" class="block text-sm font-medium text-muted mb-2">新增 / 查詢代碼</label>
+            <div class="flex gap-2">
+              <input id="symbolInput" type="text" maxlength="20" autocomplete="off"
+                class="input-main w-full rounded-xl px-4 py-3 text-base"
+                placeholder="例如：0050、2330.TW、VOO、QQQ" />
+              <button id="addBtn"
+                class="btn-primary shrink-0 inline-flex items-center justify-center rounded-xl px-5 py-3 font-medium disabled:opacity-60 disabled:cursor-not-allowed transition">
+                新增 / 查詢
+              </button>
+            </div>
+            <p class="mt-2 text-xs text-soft">提示：純數字（如 <span class="font-mono">0050</span>）會自動視為台股 <span class="font-mono">0050.TW</span>。重複代碼會更新原卡片；新增成功會自動記住。</p>
+          </div>
+          <div class="flex gap-2 lg:w-auto">
+            <button id="refreshBtn"
+              class="btn-secondary w-full lg:w-auto inline-flex items-center justify-center rounded-xl px-4 py-3 font-medium disabled:opacity-60 disabled:cursor-not-allowed transition">
+              重新整理清單
+            </button>
+            <button id="resetDefaultBtn"
+              class="btn-secondary w-full lg:w-auto inline-flex items-center justify-center rounded-xl px-4 py-3 font-medium disabled:opacity-60 disabled:cursor-not-allowed transition"
+              title="恢復為預設 4 檔（0050.TW / 2330.TW / 00878.TW / VOO）">
+              恢復預設
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-main">
+          <div>
+            <div class="text-sm font-medium text-muted mb-2">整體主題配色</div>
+            <div class="toggle-group inline-flex rounded-xl p-1 gap-1">
+              <button id="themeLightBtn" class="toggle-btn px-4 py-2 rounded-lg text-sm font-medium transition" data-theme-value="light">☀️ 護眼淺色風</button>
+              <button id="themeDarkBtn" class="toggle-btn px-4 py-2 rounded-lg text-sm font-medium transition" data-theme-value="dark">🌙 深色金融風</button>
+            </div>
+            <p class="mt-2 text-xs text-soft">切換會同步影響背景、卡片與 Chart.js 圖表。</p>
+          </div>
+          <div>
+            <div class="text-sm font-medium text-muted mb-2">漲跌配色模式</div>
+            <div class="toggle-group inline-flex rounded-xl p-1 gap-1">
+              <button id="modeTwBtn" class="toggle-btn px-4 py-2 rounded-lg text-sm font-medium transition" data-mode-value="tw">台股：紅漲綠跌</button>
+              <button id="modeUsBtn" class="toggle-btn px-4 py-2 rounded-lg text-sm font-medium transition" data-mode-value="us">美股：綠漲紅跌</button>
+            </div>
+            <p class="mt-2 text-xs text-soft">只改漲跌顏色語意，不影響資料數值。</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="actionMessage" class="hidden mt-4 rounded-xl px-4 py-3 text-sm border"></div>
+    </section>
+
+    <!-- Summary bar -->
+    <section class="mb-4 flex flex-wrap items-center gap-2 text-sm">
+      <span class="text-soft">顯示卡片：</span>
+      <span id="cardCountBadge" class="inline-flex items-center rounded-full px-3 py-1 font-medium badge-soft">0 檔</span>
+      <span class="text-soft">|</span>
+      <span class="text-soft">漲跌顏色：</span>
+      <span class="inline-flex items-center gap-1"><span id="legendUpDot" class="w-2.5 h-2.5 rounded-full bg-red-500"></span><span class="text-muted">上漲</span></span>
+      <span class="inline-flex items-center gap-1"><span id="legendDownDot" class="w-2.5 h-2.5 rounded-full bg-green-600"></span><span class="text-muted">下跌</span></span>
+      <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span><span class="text-muted">持平/無資料</span></span>
+    </section>
+
+    <!-- Cards -->
+    <main>
+      <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-5">
+        <!-- cards rendered here -->
+      </div>
+    </main>
+
+    <footer class="mt-8 pb-4 text-xs text-soft leading-relaxed">
+      <p>資料來源：yfinance（透過本機後端 API）。本頁僅呈現資料與價格提醒，不構成投資建議。若遇到查無資料或連線異常，請稍後再試。</p>
+    </footer>
+  </div>
+
+  <script>
+    // =========================
+    // Constants / Storage Keys
+    // =========================
+    const DEFAULT_SYMBOLS = ['0050.TW', '2330.TW', '00878.TW', 'VOO'];
+    const STORAGE_KEYS = {
+      watchlist: 'stock_dashboard_watchlist',
+      theme: 'stock_dashboard_theme',
+      changeMode: 'stock_dashboard_change_mode',
+      targets: 'stock_dashboard_targets',
+    };
+
+    // =========================
+    // State
+    // =========================
+    const state = {
+      order: [],
+      items: new Map(),          // symbol -> payload
+      charts: new Map(),         // symbol -> Chart instance
+      loadingSymbols: new Set(),
+      isAdding: false,
+      isRefreshing: false,
+      theme: 'light',            // light | dark
+      changeMode: 'tw',          // tw | us
+      targets: {},               // symbol -> { cheap: number|null, expensive: number|null }
+      storageAvailable: true,
+    };
+
+    // =========================
+    // Utilities
+    // =========================
+    function $(id) { return document.getElementById(id); }
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeDisplaySymbol(input) {
+      const raw = String(input || '').trim().toUpperCase();
+      if (!raw) return '';
+      if (/^\d+$/.test(raw)) return raw + '.TW';
+      return raw;
+    }
+
+    function isValidSymbolFormat(symbol) {
+      return /^[A-Z0-9.\-^=]+$/.test(symbol) && symbol.length > 0 && symbol.length <= 20;
+    }
+
+    function formatNumber(value, digits = 2) {
+      if (value === null || value === undefined || Number.isNaN(Number(value))) return '資料不足';
+      const num = Number(value);
+      return num.toLocaleString('zh-TW', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    }
+    function formatPercent(value) {
+      if (value === null || value === undefined || Number.isNaN(Number(value))) return '資料不足';
+      const num = Number(value);
+      const sign = num > 0 ? '+' : '';
+      return sign + num.toLocaleString('zh-TW', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+    }
+    function formatSignedNumber(value, digits = 2) {
+      if (value === null || value === undefined || Number.isNaN(Number(value))) return '資料不足';
+      const num = Number(value);
+      const sign = num > 0 ? '+' : '';
+      return sign + num.toLocaleString('zh-TW', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    }
+    function formatDateTime(isoString) {
+      if (!isoString) return '--';
+      const d = new Date(isoString);
+      if (Number.isNaN(d.getTime())) return String(isoString);
+      return d.toLocaleString('zh-TW', { year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false });
+    }
+    function updatePageTime() {
+      $('pageTime').textContent = new Date().toLocaleString('zh-TW', { year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false });
+    }
+    function setGlobalStatus(text) { $('globalStatus').textContent = text; }
+    function setStorageStatus(text) { $('storageStatus').textContent = text; }
+    function setActionMessage(type, text) {
+      const el = $('actionMessage');
+      if (!text) { el.className = 'hidden mt-4 rounded-xl px-4 py-3 text-sm border'; el.textContent = ''; return; }
+      const map = { success:'msg-success', error:'msg-error', info:'msg-info', warn:'msg-warn' };
+      el.className = `mt-4 rounded-xl px-4 py-3 text-sm border ${map[type] || map.info}`;
+      el.textContent = text;
+    }
+    function updateCardCount() { $('cardCountBadge').textContent = state.order.length + ' 檔'; }
+    function setButtonsDisabled(disabled) {
+      $('addBtn').disabled = disabled;
+      $('refreshBtn').disabled = disabled;
+      $('resetDefaultBtn').disabled = disabled;
+      $('symbolInput').disabled = disabled;
+    }
+    function cssSafeId(symbol) { return String(symbol || 'unknown').replace(/[^a-zA-Z0-9_-]/g, '_'); }
+
+    function getThemeColors() {
+      const dark = state.theme === 'dark';
+      return {
+        dark,
+        text: dark ? '#e5eefb' : '#0f172a',
+        muted: dark ? '#93a7c2' : '#64748b',
+        grid: dark ? 'rgba(148,163,184,0.16)' : 'rgba(148,163,184,0.18)',
+        close: dark ? '#e2e8f0' : '#1e293b',
+        ma5: dark ? '#fbbf24' : '#f59e0b',
+        tooltipBg: dark ? '#0f1729' : '#ffffff',
+        tooltipText: dark ? '#e5eefb' : '#0f172a',
+      };
+    }
+
+    function changeTone(value) {
+      if (value === null || value === undefined || Number.isNaN(Number(value)) || Number(value) === 0) {
+        return { text: 'text-slate-500', badge: 'background: rgba(148,163,184,0.15); color: var(--text-muted); border: 1px solid var(--border);', icon: '●', label: '持平' };
+      }
+      const positive = Number(value) > 0;
+      const upIsRed = state.changeMode === 'tw'; // tw: up red, down green; us: up green, down red
+      const isUpColorRed = (positive && upIsRed) || (!positive && !upIsRed);
+      if (isUpColorRed) {
+        return { text: 'text-red-500', badge: 'background: rgba(239,68,68,0.12); color: #ef4444; border: 1px solid rgba(239,68,68,0.25);', icon: positive ? '▲' : '▼', label: positive ? '上漲' : '下跌' };
+      }
+      return { text: 'text-green-500', badge: 'background: rgba(34,197,94,0.12); color: #22c55e; border: 1px solid rgba(34,197,94,0.25);', icon: positive ? '▲' : '▼', label: positive ? '上漲' : '下跌' };
+    }
+
+    function updateLegendDots() {
+      const upDot = $('legendUpDot');
+      const downDot = $('legendDownDot');
+      if (state.changeMode === 'tw') {
+        upDot.className = 'w-2.5 h-2.5 rounded-full bg-red-500';
+        downDot.className = 'w-2.5 h-2.5 rounded-full bg-green-600';
+      } else {
+        upDot.className = 'w-2.5 h-2.5 rounded-full bg-green-600';
+        downDot.className = 'w-2.5 h-2.5 rounded-full bg-red-500';
+      }
+    }
+
+    // =========================
+    // localStorage
+    // =========================
+    function storageAvailable() {
+      try {
+        const t = '__stock_dashboard_test__';
+        window.localStorage.setItem(t, '1');
+        window.localStorage.removeItem(t);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+    function loadFromStorage() {
+      state.storageAvailable = storageAvailable();
+      if (!state.storageAvailable) {
+        setStorageStatus('不可用（本次僅記憶體）');
+        return;
+      }
+      setStorageStatus('可用（自動保存）');
+
+      try {
+        const rawWatch = localStorage.getItem(STORAGE_KEYS.watchlist);
+        if (rawWatch) {
+          const parsed = JSON.parse(rawWatch);
+          if (Array.isArray(parsed)) {
+            const cleaned = [];
+            const seen = new Set();
+            for (const s of parsed) {
+              const sym = normalizeDisplaySymbol(s);
+              if (!sym || !isValidSymbolFormat(sym) || seen.has(sym)) continue;
+              seen.add(sym);
+              cleaned.push(sym);
+            }
+            if (cleaned.length > 0) state.order = cleaned;
+          }
+        }
+      } catch (e) { console.warn('watchlist load failed', e); }
+
+      try {
+        const theme = localStorage.getItem(STORAGE_KEYS.theme);
+        if (theme === 'dark' || theme === 'light') state.theme = theme;
+      } catch (e) { console.warn('theme load failed', e); }
+
+      try {
+        const mode = localStorage.getItem(STORAGE_KEYS.changeMode);
+        if (mode === 'tw' || mode === 'us') state.changeMode = mode;
+      } catch (e) { console.warn('mode load failed', e); }
+
+      try {
+        const rawTargets = localStorage.getItem(STORAGE_KEYS.targets);
+        if (rawTargets) {
+          const parsed = JSON.parse(rawTargets);
+          if (parsed && typeof parsed === 'object') {
+            const clean = {};
+            for (const [k, v] of Object.entries(parsed)) {
+              const sym = normalizeDisplaySymbol(k);
+              if (!sym || !v || typeof v !== 'object') continue;
+              const cheap = normalizeTargetValue(v.cheap);
+              const expensive = normalizeTargetValue(v.expensive);
+              if (cheap === null && expensive === null) continue;
+              clean[sym] = { cheap, expensive };
+            }
+            state.targets = clean;
+          }
+        }
+      } catch (e) { console.warn('targets load failed', e); }
+    }
+    function persistWatchlist() {
+      if (!state.storageAvailable) return;
+      try { localStorage.setItem(STORAGE_KEYS.watchlist, JSON.stringify(state.order)); }
+      catch (e) { console.warn('watchlist save failed', e); setStorageStatus('儲存失敗（僅記憶體）'); }
+    }
+    function persistTheme() {
+      if (!state.storageAvailable) return;
+      try { localStorage.setItem(STORAGE_KEYS.theme, state.theme); }
+      catch (e) { console.warn('theme save failed', e); }
+    }
+    function persistChangeMode() {
+      if (!state.storageAvailable) return;
+      try { localStorage.setItem(STORAGE_KEYS.changeMode, state.changeMode); }
+      catch (e) { console.warn('mode save failed', e); }
+    }
+    function persistTargets() {
+      if (!state.storageAvailable) return;
+      try { localStorage.setItem(STORAGE_KEYS.targets, JSON.stringify(state.targets)); }
+      catch (e) { console.warn('targets save failed', e); setStorageStatus('儲存失敗（僅記憶體）'); }
+    }
+
+    function normalizeTargetValue(v) {
+      if (v === null || v === undefined || v === '') return null;
+      const n = Number(v);
+      if (!Number.isFinite(n) || n <= 0) return null;
+      return Math.round(n * 100) / 100;
+    }
+    function getTargets(symbol) {
+      const t = state.targets[symbol];
+      if (!t) return { cheap: null, expensive: null };
+      return { cheap: normalizeTargetValue(t.cheap), expensive: normalizeTargetValue(t.expensive) };
+    }
+
+    // =========================
+    // Theme / Mode
+    // =========================
+    function applyTheme(theme, opts = {}) {
+      state.theme = (theme === 'dark') ? 'dark' : 'light';
+      document.body.setAttribute('data-theme', state.theme);
+      $('themeLightBtn').classList.toggle('active', state.theme === 'light');
+      $('themeDarkBtn').classList.toggle('active', state.theme === 'dark');
+      persistTheme();
+      updateLegendDots();
+      // 重新渲染卡片與圖表，確保圖例/主題色完全同步
+      if (opts.rerender !== false) renderAllCards();
+    }
+    function applyChangeMode(mode, opts = {}) {
+      state.changeMode = (mode === 'us') ? 'us' : 'tw';
+      $('modeTwBtn').classList.toggle('active', state.changeMode === 'tw');
+      $('modeUsBtn').classList.toggle('active', state.changeMode === 'us');
+      persistChangeMode();
+      updateLegendDots();
+      if (opts.rerender !== false) renderAllCards(); // update colors/text badges immediately
+    }
+    function rerenderChartsForTheme() {
+      for (const symbol of state.order) {
+        const item = state.items.get(symbol);
+        if (item && item.ok) {
+          // destroy and recreate to fully apply theme colors
+          destroyChart(symbol);
+          renderChartForItem(item);
+        }
+      }
+    }
+
+    // =========================
+    // Rendering
+    // =========================
+    function createLoadingCard(symbol) {
+      const safe = escapeHtml(symbol || '載入中');
+      return `
+        <article id="card-${cssSafeId(symbol)}" data-symbol="${escapeHtml(symbol)}" class="surface border rounded-2xl p-5">
+          <div class="flex items-start justify-between gap-3 mb-4">
+            <div class="flex-1">
+              <div class="flex items-center gap-2 mb-2">
+                <span class="inline-flex px-2.5 py-1 rounded-lg text-sm font-semibold font-mono badge-soft">${safe}</span>
+                <span class="text-xs text-soft">載入中…</span>
+              </div>
+              <div class="skeleton h-5 w-40 mb-2"></div>
+              <div class="skeleton h-4 w-24"></div>
+            </div>
+            <div class="skeleton h-10 w-24"></div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+            <div class="rounded-xl surface-3 border p-3"><div class="skeleton h-3 w-14 mb-2"></div><div class="skeleton h-5 w-20"></div></div>
+            <div class="rounded-xl surface-3 border p-3"><div class="skeleton h-3 w-14 mb-2"></div><div class="skeleton h-5 w-20"></div></div>
+            <div class="rounded-xl surface-3 border p-3"><div class="skeleton h-3 w-14 mb-2"></div><div class="skeleton h-5 w-20"></div></div>
+            <div class="rounded-xl surface-3 border p-3"><div class="skeleton h-3 w-14 mb-2"></div><div class="skeleton h-5 w-20"></div></div>
+          </div>
+          <div class="rounded-xl border surface-2 p-3">
+            <div class="skeleton h-4 w-40 mb-3"></div>
+            <div class="skeleton h-[220px] w-full"></div>
+          </div>
+        </article>
+      `;
+    }
+
+    function createErrorCard(symbol, message) {
+      const safeSymbol = escapeHtml(symbol || '未知代碼');
+      const safeMsg = escapeHtml(message || '查詢失敗，請稍後再試。');
+      return `
+        <article id="card-${cssSafeId(symbol)}" data-symbol="${escapeHtml(symbol || '')}" class="surface border rounded-2xl p-5" style="border-color: rgba(239,68,68,0.35);">
+          <div class="flex items-start justify-between gap-3 mb-4">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 mb-2 flex-wrap">
+                <span class="inline-flex px-2.5 py-1 rounded-lg text-sm font-semibold font-mono" style="background:rgba(239,68,68,0.1); color:#ef4444; border:1px solid rgba(239,68,68,0.25);">${safeSymbol}</span>
+                <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium" style="background:rgba(239,68,68,0.12); color:#ef4444;">查詢失敗</span>
+              </div>
+              <h2 class="text-lg font-bold text-main">無法取得資料</h2>
+              <p class="text-sm text-soft mt-1">請確認代碼或稍後再試</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button class="retry-btn text-sm px-3 py-2 rounded-lg btn-secondary" data-symbol="${escapeHtml(symbol || '')}">重試</button>
+              <button class="remove-btn rounded-lg px-2 py-2 text-sm" data-remove-symbol="${escapeHtml(symbol || '')}" title="移除此卡片" aria-label="移除 ${safeSymbol}">✕</button>
+            </div>
+          </div>
+          <div class="rounded-xl p-4 text-sm leading-relaxed" style="background:var(--danger-bg); border:1px solid var(--danger-border); color:var(--danger-text);">
+            ${safeMsg}
+          </div>
+          <div class="mt-4 text-xs text-soft">這張卡片發生錯誤，不影響其他卡片顯示。你也可以移除它。</div>
+        </article>
+      `;
+    }
+
+    function metricBox(label, value, valueStyle, note) {
+      return `
+        <div class="rounded-xl surface-3 border p-3 min-w-0">
+          <div class="text-xs text-soft mb-1">${escapeHtml(label)}</div>
+          <div class="text-base md:text-lg font-semibold tabular-nums truncate" style="${valueStyle || 'color:var(--text);'}" title="${escapeHtml(String(value))}">${escapeHtml(String(value))}</div>
+          ${note ? `<div class="text-[11px] text-soft mt-1">${escapeHtml(note)}</div>` : ''}
+        </div>
+      `;
+    }
+
+    function targetSectionHtml(symbol, latestClose) {
+      const t = getTargets(symbol);
+      const cheapVal = t.cheap === null ? '' : String(t.cheap);
+      const expVal = t.expensive === null ? '' : String(t.expensive);
+      const hasCheap = t.cheap !== null;
+      const hasExp = t.expensive !== null;
+      const price = (latestClose === null || latestClose === undefined || Number.isNaN(Number(latestClose))) ? null : Number(latestClose);
+
+      let statusHtml = '';
+      const abnormal = hasCheap && hasExp && t.cheap >= t.expensive;
+      const cheapHit = hasCheap && price !== null && price <= t.cheap;
+      const expHit = hasExp && price !== null && price >= t.expensive;
+
+      if (!hasCheap && !hasExp) {
+        statusHtml = `<span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs badge-soft">⚪ 未設定提醒</span>`;
+      } else {
+        const parts = [];
+        if (cheapHit) {
+          parts.push(`<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium" style="background:rgba(34,197,94,0.12); color:#22c55e; border:1px solid rgba(34,197,94,0.25);">🟢 可留意（已觸及/跌破便宜價）</span>`);
+        }
+        if (expHit) {
+          parts.push(`<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium" style="background:rgba(239,68,68,0.12); color:#ef4444; border:1px solid rgba(239,68,68,0.25);">🔴 偏高注意（已觸及/突破昂貴價）</span>`);
+        }
+        if (!cheapHit && !expHit) {
+          parts.push(`<span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs badge-soft">⚪ 尚未觸發提醒</span>`);
+        }
+        if (price === null && (hasCheap || hasExp)) {
+          parts.push(`<span class="text-xs text-soft">（目前無最新收盤價，無法判斷）</span>`);
+        }
+        if (abnormal) {
+          parts.push(`<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium" style="background:var(--warn-bg); color:var(--warn-text); border:1px solid var(--warn-border);">⚠️ 目標價設定可能異常，請確認便宜價 &lt; 昂貴價</span>`);
+        }
+        statusHtml = parts.join(' ');
+      }
+
+      return `
+        <div class="mt-4 rounded-xl border surface-2 p-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <div class="text-sm font-semibold text-main">目標價提醒</div>
+              <div class="text-xs text-soft">依最新收盤價判斷（僅提醒，不構成投資建議）</div>
+            </div>
+            <div id="target-status-${cssSafeId(symbol)}" class="flex flex-wrap gap-2">${statusHtml}</div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end">
+            <div>
+              <label class="block text-xs text-soft mb-1">便宜目標價（<= 觸發綠燈）</label>
+              <input id="cheap-${cssSafeId(symbol)}" type="number" min="0" step="0.01" inputmode="decimal"
+                class="target-input w-full rounded-lg px-3 py-2 text-sm" placeholder="例如 80" value="${escapeHtml(cheapVal)}" />
+            </div>
+            <div>
+              <label class="block text-xs text-soft mb-1">昂貴目標價（>= 觸發紅燈）</label>
+              <input id="exp-${cssSafeId(symbol)}" type="number" min="0" step="0.01" inputmode="decimal"
+                class="target-input w-full rounded-lg px-3 py-2 text-sm" placeholder="例如 100" value="${escapeHtml(expVal)}" />
+            </div>
+            <div class="flex gap-2">
+              <button class="save-target-btn btn-secondary rounded-lg px-3 py-2 text-sm font-medium" data-symbol="${escapeHtml(symbol)}">儲存提醒</button>
+              <button class="clear-target-btn rounded-lg px-3 py-2 text-sm border" style="border-color:var(--border); color:var(--text-muted); background:var(--surface);" data-symbol="${escapeHtml(symbol)}">清除</button>
+            </div>
+          </div>
+          <div id="target-msg-${cssSafeId(symbol)}" class="hidden mt-2 text-xs rounded-lg px-3 py-2 border"></div>
+        </div>
+      `;
+    }
+
+    function createQuoteCard(item) {
+      const symbol = item.symbol || 'N/A';
+      const name = item.name || symbol;
+      const market = item.market || '--';
+      const currency = item.currency || '';
+      const tone = changeTone(item.change_percent ?? item.change_amount);
+      const latest = (item.latest_close === null || item.latest_close === undefined) ? '資料不足' : formatNumber(item.latest_close, 2);
+      const changeAmt = formatSignedNumber(item.change_amount, 2);
+      const changePct = formatPercent(item.change_percent);
+      const ma5 = (item.ma5 === null || item.ma5 === undefined) ? '資料不足' : formatNumber(item.ma5, 2);
+      const ma20 = (item.ma20 === null || item.ma20 === undefined) ? '資料不足' : formatNumber(item.ma20, 2);
+      const updatedAt = formatDateTime(item.updated_at);
+      const sourceLabel = item.source === 'cache' ? '快取資料' : (item.source === 'live' ? '即時抓取' : '未知來源');
+      const sourceStyle = item.source === 'cache'
+        ? 'background:var(--warn-bg); color:var(--warn-text); border:1px solid var(--warn-border);'
+        : 'background:var(--success-bg); color:var(--success-text); border:1px solid var(--success-border);';
+      const historyDays = Number(item.history_days || (item.history_30d || []).length || 0);
+      const historyNote = historyDays > 0 ? `近 ${historyDays} 個交易日` : '無歷史資料';
+      const message = item.message ? `<div class="mt-3 rounded-lg px-3 py-2 text-xs border" style="background:var(--warn-bg); color:var(--warn-text); border-color:var(--warn-border);">${escapeHtml(item.message)}</div>` : '';
+      const changeDisplay = (changeAmt === '資料不足' && changePct === '資料不足') ? '資料不足' : `${changeAmt}（${changePct}）`;
+      const chartColors = getThemeColors();
+
+      return `
+        <article id="card-${cssSafeId(symbol)}" data-symbol="${escapeHtml(symbol)}" class="surface border rounded-2xl p-5">
+          <div class="flex items-start justify-between gap-3 mb-4">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2 mb-2">
+                <span class="inline-flex px-2.5 py-1 rounded-lg text-sm font-semibold font-mono" style="background:var(--primary-soft); color:var(--primary); border:1px solid var(--border);">${escapeHtml(symbol)}</span>
+                <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium badge-soft">${escapeHtml(market)}</span>
+                <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium" style="${sourceStyle}">${escapeHtml(sourceLabel)}</span>
+              </div>
+              <h2 class="text-lg md:text-xl font-bold text-main truncate" title="${escapeHtml(name)}">${escapeHtml(name)}</h2>
+              <p class="text-sm text-soft mt-1">更新時間：<span class="tabular-nums">${escapeHtml(updatedAt)}</span></p>
+            </div>
+            <div class="flex items-start gap-2 shrink-0">
+              <div class="text-right">
+                <div class="text-xs text-soft mb-1">最新收盤價${currency ? ` (${escapeHtml(currency)})` : ''}</div>
+                <div class="text-2xl md:text-3xl font-bold tabular-nums text-main">${escapeHtml(latest)}</div>
+                <div class="mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-sm font-semibold" style="${tone.badge}">
+                  <span>${tone.icon}</span>
+                  <span class="tabular-nums">${escapeHtml(changeDisplay)}</span>
+                </div>
+              </div>
+              <button class="remove-btn rounded-lg px-2 py-1.5 text-base leading-none" data-remove-symbol="${escapeHtml(symbol)}" title="移除 ${escapeHtml(symbol)}" aria-label="移除 ${escapeHtml(symbol)}">✕</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+            ${metricBox('今日漲跌', changeAmt, `color:${tone.text.includes('red') ? '#ef4444' : tone.text.includes('green') ? '#22c55e' : 'var(--text-muted)'};`, null)}
+            ${metricBox('漲跌幅', changePct, `color:${tone.text.includes('red') ? '#ef4444' : tone.text.includes('green') ? '#22c55e' : 'var(--text-muted)'};`, null)}
+            ${metricBox('5 日均價 (MA5)', ma5, 'color:var(--text);', null)}
+            ${metricBox('20 日均價 (MA20)', ma20, 'color:var(--text);', null)}
+          </div>
+
+          <div class="rounded-xl border surface-2 p-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div>
+                <div class="text-sm font-semibold text-main">近 30 天收盤價走勢</div>
+                <div class="text-xs text-soft">${escapeHtml(historyNote)}（含 MA5 均線）</div>
+              </div>
+              <div class="flex items-center gap-3 text-xs text-muted">
+                <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 inline-block rounded" style="background:${chartColors.close};"></span>收盤價</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 inline-block rounded" style="background:${chartColors.ma5};"></span>MA5</span>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-${cssSafeId(symbol)}" aria-label="${escapeHtml(symbol)} 近 30 天走勢圖" role="img"></canvas>
+              <div id="chart-empty-${cssSafeId(symbol)}" class="hidden absolute inset-0 items-center justify-center text-sm text-soft rounded-lg border border-dashed" style="background:var(--surface-2); border-color:var(--border);">
+                暫無足夠資料可繪圖
+              </div>
+            </div>
+          </div>
+
+          ${message}
+          ${targetSectionHtml(symbol, item.latest_close)}
+        </article>
+      `;
+    }
+
+    function destroyChart(symbol) {
+      const existing = state.charts.get(symbol);
+      if (existing) {
+        try { existing.destroy(); } catch (_) {}
+        state.charts.delete(symbol);
+      }
+    }
+
+    function renderAllCards() {
+      const grid = $('cardsGrid');
+
+      // Destroy charts bound to old canvases before replacing DOM.
+      for (const [symbol, chart] of state.charts.entries()) {
+        try { chart.destroy(); } catch (_) {}
+        state.charts.delete(symbol);
+      }
+
+      if (state.order.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full surface border rounded-2xl p-8 text-center card-shadow" style="box-shadow:var(--shadow);">
+            <div class="text-3xl mb-3">📭</div>
+            <h3 class="text-lg font-semibold text-main mb-2">目前沒有追蹤標的</h3>
+            <p class="text-sm text-muted mb-4">請在上方輸入代碼新增，例如 <span class="font-mono">0050</span>、<span class="font-mono">2330.TW</span>、<span class="font-mono">VOO</span>、<span class="font-mono">QQQ</span>。</p>
+            <button id="emptyResetBtn" class="btn-primary rounded-xl px-4 py-2.5 text-sm font-medium">載入預設 4 檔</button>
+          </div>
+        `;
+        const emptyResetBtn = document.getElementById('emptyResetBtn');
+        if (emptyResetBtn) emptyResetBtn.addEventListener('click', resetDefaults);
+        updateCardCount();
+        return;
+      }
+
+      const html = state.order.map(symbol => {
+        if (state.loadingSymbols.has(symbol) && !state.items.has(symbol)) {
+          return createLoadingCard(symbol);
+        }
+        const item = state.items.get(symbol);
+        if (!item) return createLoadingCard(symbol);
+        if (item.ok === false) return createErrorCard(item.symbol || symbol, item.message);
+        return createQuoteCard(item);
+      }).join('');
+
+      grid.innerHTML = html;
+      bindCardEvents();
+      // Render charts after DOM inserted
+      for (const symbol of state.order) {
+        const item = state.items.get(symbol);
+        if (item && item.ok) renderChartForItem(item);
+      }
+      updateCardCount();
+    }
+
+    function bindCardEvents() {
+      const grid = $('cardsGrid');
+      grid.querySelectorAll('.retry-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sym = btn.getAttribute('data-symbol');
+          if (sym) retrySymbol(sym);
+        });
+      });
+      grid.querySelectorAll('[data-remove-symbol]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sym = btn.getAttribute('data-remove-symbol');
+          if (sym) removeSymbol(sym);
+        });
+      });
+      grid.querySelectorAll('.save-target-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sym = btn.getAttribute('data-symbol');
+          if (sym) saveTargetsForSymbol(sym);
+        });
+      });
+      grid.querySelectorAll('.clear-target-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sym = btn.getAttribute('data-symbol');
+          if (sym) clearTargetsForSymbol(sym);
+        });
+      });
+    }
+
+    function setCardLoading(symbol) {
+      const normalized = String(symbol || '').trim().toUpperCase();
+      if (!normalized) return;
+      state.loadingSymbols.add(normalized);
+      if (!state.order.includes(normalized)) state.order.push(normalized);
+      renderAllCards();
+    }
+    function clearCardLoading(symbol) {
+      state.loadingSymbols.delete(String(symbol || '').trim().toUpperCase());
+    }
+
+    function renderChartForItem(item) {
+      const symbol = item.symbol;
+      const canvas = document.getElementById(`chart-${cssSafeId(symbol)}`);
+      const emptyEl = document.getElementById(`chart-empty-${cssSafeId(symbol)}`);
+      if (!canvas) return;
+
+      const history = Array.isArray(item.history_30d) ? item.history_30d : [];
+      const validHistory = history.filter(p => p && p.date && p.close !== null && p.close !== undefined && !Number.isNaN(Number(p.close)));
+
+      if (validHistory.length === 0) {
+        destroyChart(symbol);
+        if (emptyEl) { emptyEl.classList.remove('hidden'); emptyEl.classList.add('flex'); }
+        return;
+      }
+      if (emptyEl) { emptyEl.classList.add('hidden'); emptyEl.classList.remove('flex'); }
+
+      const labels = validHistory.map(p => p.date);
+      const closes = validHistory.map(p => Number(p.close));
+      const ma5Values = validHistory.map(p => (p.ma5 === null || p.ma5 === undefined || Number.isNaN(Number(p.ma5))) ? null : Number(p.ma5));
+      const colors = getThemeColors();
+
+      destroyChart(symbol);
+      const ctx = canvas.getContext('2d');
+      const chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: '收盤價',
+              data: closes,
+              borderColor: colors.close,
+              backgroundColor: 'transparent',
+              borderWidth: 2,
+              pointRadius: 0,
+              pointHoverRadius: 3,
+              tension: 0.2,
+              fill: false,
+              spanGaps: false,
+            },
+            {
+              label: 'MA5',
+              data: ma5Values,
+              borderColor: colors.ma5,
+              backgroundColor: 'transparent',
+              borderWidth: 2,
+              pointRadius: 0,
+              pointHoverRadius: 3,
+              tension: 0.2,
+              fill: false,
+              spanGaps: false,
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: colors.tooltipBg,
+              titleColor: colors.tooltipText,
+              bodyColor: colors.tooltipText,
+              borderColor: colors.grid,
+              borderWidth: 1,
+              callbacks: {
+                label: function(context) {
+                  const v = context.parsed.y;
+                  if (v === null || v === undefined || Number.isNaN(v)) return context.dataset.label + ': 資料不足';
+                  return context.dataset.label + ': ' + Number(v).toLocaleString('zh-TW', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { maxTicksLimit: 6, color: colors.muted, font: { size: 11 } },
+              grid: { display: false }
+            },
+            y: {
+              ticks: {
+                color: colors.muted,
+                font: { size: 11 },
+                callback: function(value) {
+                  const n = Number(value);
+                  if (Number.isNaN(n)) return value;
+                  return n.toLocaleString('zh-TW');
+                }
+              },
+              grid: { color: colors.grid }
+            }
+          }
+        }
+      });
+      state.charts.set(symbol, chart);
+    }
+
+    // =========================
+    // Watchlist / Targets actions
+    // =========================
+    function hasStoredWatchlistKey() {
+      if (!state.storageAvailable) return false;
+      try { return localStorage.getItem(STORAGE_KEYS.watchlist) !== null; }
+      catch (_) { return false; }
+    }
+
+    function saveTargetsForSymbol(symbol) {
+      const sym = String(symbol || '').trim().toUpperCase();
+      if (!sym) return;
+      const cheapEl = document.getElementById(`cheap-${cssSafeId(sym)}`);
+      const expEl = document.getElementById(`exp-${cssSafeId(sym)}`);
+      const msgEl = document.getElementById(`target-msg-${cssSafeId(sym)}`);
+      const cheapRaw = cheapEl ? String(cheapEl.value).trim() : '';
+      const expRaw = expEl ? String(expEl.value).trim() : '';
+
+      function parseTarget(raw) {
+        if (raw === '') return { ok: true, value: null };
+        const n = Number(raw);
+        if (!Number.isFinite(n) || n <= 0) return { ok: false, value: null };
+        return { ok: true, value: Math.round(n * 100) / 100 };
+      }
+
+      const cheapParsed = parseTarget(cheapRaw);
+      const expParsed = parseTarget(expRaw);
+      if (!cheapParsed.ok || !expParsed.ok) {
+        showTargetMsg(sym, 'error', '請輸入大於 0 的數字，或留空清除。');
+        return;
+      }
+
+      const cheap = cheapParsed.value;
+      const expensive = expParsed.value;
+      if (cheap === null && expensive === null) {
+        delete state.targets[sym];
+        persistTargets();
+        showTargetMsg(sym, 'success', '已清除目標價提醒。');
+      } else {
+        state.targets[sym] = { cheap, expensive };
+        persistTargets();
+        if (cheap !== null && expensive !== null && cheap >= expensive) {
+          showTargetMsg(sym, 'warn', '已儲存，但目標價設定可能異常（建議便宜價 < 昂貴價）。');
+        } else {
+          showTargetMsg(sym, 'success', '目標價提醒已儲存。');
+        }
+      }
+      // Re-render card to refresh status badges
+      const item = state.items.get(sym);
+      if (item) { renderAllCards(); restoreTargetMsgAfterRender(sym, msgEl?.textContent); }
+    }
+
+    function showTargetMsg(symbol, type, text) {
+      const el = document.getElementById(`target-msg-${cssSafeId(symbol)}`);
+      if (!el) return;
+      const map = { success:'msg-success', error:'msg-error', info:'msg-info', warn:'msg-warn' };
+      el.className = `mt-2 text-xs rounded-lg px-3 py-2 border ${map[type] || map.info}`;
+      el.textContent = text;
+    }
+    function restoreTargetMsgAfterRender() { /* no-op: renderAllCards rebuilds; message shown before render not persisted */ }
+
+    function clearTargetsForSymbol(symbol) {
+      const sym = String(symbol || '').trim().toUpperCase();
+      if (!sym) return;
+      delete state.targets[sym];
+      persistTargets();
+      const item = state.items.get(sym);
+      if (item) renderAllCards();
+      // show message after rerender
+      showTargetMsg(sym, 'success', '已清除目標價提醒。');
+    }
+
+    function removeSymbol(symbol) {
+      const sym = String(symbol || '').trim().toUpperCase();
+      if (!sym) return;
+      destroyChart(sym);
+      state.order = state.order.filter(s => s !== sym);
+      state.items.delete(sym);
+      state.loadingSymbols.delete(sym);
+      delete state.targets[sym];
+      persistWatchlist();
+      persistTargets();
+      renderAllCards();
+      setActionMessage('info', `已移除 ${sym}（已同步從追蹤清單移除）。`);
+      setGlobalStatus(state.order.length ? '已更新追蹤清單' : '追蹤清單為空');
+    }
+
+    function resetDefaults() {
+      state.order = [...DEFAULT_SYMBOLS];
+      state.items.clear();
+      state.loadingSymbols.clear();
+      // Keep targets? Spec suggests "一併清除" on removal, but reset is a user action; keep targets harmless.
+      // We'll keep existing targets for symbols.
+      for (const ch of state.charts.values()) { try { ch.destroy(); } catch (_) {} }
+      state.charts.clear();
+      persistWatchlist();
+      renderAllCards();
+      loadQuotesForSymbols(state.order, { mode: 'reset' });
+    }
+
+    // =========================
+    // Overrides / fixes
+    // =========================
+    function loadFromStorage() {
+      state.storageAvailable = storageAvailable();
+      if (!state.storageAvailable) {
+        setStorageStatus('不可用（本次僅記憶體）');
+        return;
+      }
+      setStorageStatus('可用（自動保存）');
+
+      try {
+        const rawWatch = localStorage.getItem(STORAGE_KEYS.watchlist);
+        if (rawWatch !== null) {
+          const parsed = JSON.parse(rawWatch);
+          if (Array.isArray(parsed)) {
+            const cleaned = [];
+            const seen = new Set();
+            for (const s of parsed) {
+              const sym = normalizeDisplaySymbol(s);
+              if (!sym || !isValidSymbolFormat(sym) || seen.has(sym)) continue;
+              seen.add(sym);
+              cleaned.push(sym);
+            }
+            // Respect saved list even if empty (user intentionally removed all)
+            state.order = cleaned;
+            state._hasSavedWatchlist = true;
+          }
+        }
+      } catch (e) { console.warn('watchlist load failed', e); }
+
+      try {
+        const theme = localStorage.getItem(STORAGE_KEYS.theme);
+        if (theme === 'dark' || theme === 'light') state.theme = theme;
+      } catch (e) { console.warn('theme load failed', e); }
+
+      try {
+        const mode = localStorage.getItem(STORAGE_KEYS.changeMode);
+        if (mode === 'tw' || mode === 'us') state.changeMode = mode;
+      } catch (e) { console.warn('mode load failed', e); }
+
+      try {
+        const rawTargets = localStorage.getItem(STORAGE_KEYS.targets);
+        if (rawTargets) {
+          const parsed = JSON.parse(rawTargets);
+          if (parsed && typeof parsed === 'object') {
+            const clean = {};
+            for (const [k, v] of Object.entries(parsed)) {
+              const sym = normalizeDisplaySymbol(k);
+              if (!sym || !v || typeof v !== 'object') continue;
+              const cheap = normalizeTargetValue(v.cheap);
+              const expensive = normalizeTargetValue(v.expensive);
+              if (cheap === null && expensive === null) continue;
+              clean[sym] = { cheap, expensive };
+            }
+            state.targets = clean;
+          }
+        }
+      } catch (e) { console.warn('targets load failed', e); }
+    }
+
+    function saveTargetsForSymbol(symbol) {
+      const sym = String(symbol || '').trim().toUpperCase();
+      if (!sym) return;
+      const cheapEl = document.getElementById(`cheap-${cssSafeId(sym)}`);
+      const expEl = document.getElementById(`exp-${cssSafeId(sym)}`);
+      const cheapRaw = cheapEl ? String(cheapEl.value).trim() : '';
+      const expRaw = expEl ? String(expEl.value).trim() : '';
+
+      function parseTarget(raw) {
+        if (raw === '') return { ok: true, value: null };
+        const n = Number(raw);
+        if (!Number.isFinite(n) || n <= 0) return { ok: false, value: null };
+        return { ok: true, value: Math.round(n * 100) / 100 };
+      }
+
+      const cheapParsed = parseTarget(cheapRaw);
+      const expParsed = parseTarget(expRaw);
+      if (!cheapParsed.ok || !expParsed.ok) {
+        showTargetMsg(sym, 'error', '請輸入大於 0 的數字，或留空清除。');
+        return;
+      }
+
+      const cheap = cheapParsed.value;
+      const expensive = expParsed.value;
+      let msgType = 'success';
+      let msgText = '目標價提醒已儲存。';
+      if (cheap === null && expensive === null) {
+        delete state.targets[sym];
+        msgText = '已清除目標價提醒。';
+      } else {
+        state.targets[sym] = { cheap, expensive };
+        if (cheap !== null && expensive !== null && cheap >= expensive) {
+          msgType = 'warn';
+          msgText = '已儲存，但目標價設定可能異常（建議便宜價 < 昂貴價）。';
+        }
+      }
+      persistTargets();
+      renderAllCards();
+      showTargetMsg(sym, msgType, msgText);
+    }
+
+    function clearTargetsForSymbol(symbol) {
+      const sym = String(symbol || '').trim().toUpperCase();
+      if (!sym) return;
+      delete state.targets[sym];
+      persistTargets();
+      renderAllCards();
+      showTargetMsg(sym, 'success', '已清除目標價提醒。');
+    }
+
+    // =========================
+    // Data fetching
+    // =========================
+    async function fetchQuotes(symbols) {
+      const list = Array.isArray(symbols) ? symbols : [symbols];
+      const cleaned = list.map(s => String(s || '').trim()).filter(Boolean);
+      if (cleaned.length === 0) {
+        return { ok: false, results: [], errors: [{ symbol: null, message: '請輸入至少一個代碼。' }] };
+      }
+      const url = '/api/quotes?symbols=' + encodeURIComponent(cleaned.join(','));
+      const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
+      let data = null;
+      try { data = await resp.json(); } catch (_) { data = null; }
+      if (!resp.ok) {
+        if (data && typeof data === 'object') return data;
+        return { ok: false, results: [], errors: [{ symbol: cleaned.join(','), message: `查詢失敗（HTTP ${resp.status}），請稍後再試。` }] };
+      }
+      return data && typeof data === 'object' ? data : { ok: false, results: [], errors: [{ symbol: cleaned.join(','), message: '伺服器回傳格式異常，請稍後再試。' }] };
+    }
+
+    function applyApiResponseToState(data, opts = {}) {
+      const results = Array.isArray(data?.results) ? data.results : [];
+      const errors = Array.isArray(data?.errors) ? data.errors : [];
+
+      for (const item of results) {
+        if (!item || !item.symbol) continue;
+        const symbol = String(item.symbol).trim().toUpperCase();
+        if (!symbol) continue;
+        if (!state.order.includes(symbol)) state.order.push(symbol);
+        state.items.set(symbol, item);
+        state.loadingSymbols.delete(symbol);
+      }
+
+      for (const err of errors) {
+        const rawSymbol = err?.symbol ? String(err.symbol).trim().toUpperCase() : null;
+        if (!rawSymbol) continue;
+        const hasSuccess = results.some(r => String(r?.symbol || '').trim().toUpperCase() === rawSymbol);
+        if (hasSuccess) continue;
+        if (!state.order.includes(rawSymbol)) state.order.push(rawSymbol);
+        state.items.set(rawSymbol, { ok: false, symbol: rawSymbol, message: err?.message || `找不到代碼「${rawSymbol}」，請確認後再試。` });
+        state.loadingSymbols.delete(rawSymbol);
+      }
+
+      if (opts.keepOrder) {
+        // keep existing state.order as-is
+      }
+      return { results, errors };
+    }
+
+    async function loadQuotesForSymbols(symbols, opts = {}) {
+      const list = Array.isArray(symbols) ? symbols : [symbols];
+      const cleaned = list.map(s => normalizeDisplaySymbol(s)).filter(Boolean);
+      if (cleaned.length === 0) {
+        state.order = [];
+        renderAllCards();
+        setActionMessage('info', '目前沒有追蹤標的，請在上方輸入代碼新增。');
+        setGlobalStatus('追蹤清單為空');
+        return { ok: true, results: [], errors: [] };
+      }
+
+      state.order = [...cleaned];
+      for (const sym of cleaned) {
+        state.loadingSymbols.add(sym);
+        // keep previous items? clear to show fresh loading for reset; keep for refresh maybe
+        if (opts.clearItems) state.items.delete(sym);
+      }
+      renderAllCards();
+      setGlobalStatus(opts.mode === 'reset' ? '載入預設清單中…' : '載入追蹤清單中…');
+
+      try {
+        const data = await fetchQuotes(cleaned);
+        // Clear loading flags for requested symbols; applyApiResponse will also clear.
+        for (const sym of cleaned) state.loadingSymbols.delete(sym);
+        applyApiResponseToState(data, { keepOrder: true });
+
+        // Ensure every requested symbol has either a result or an error card
+        const results = Array.isArray(data?.results) ? data.results : [];
+        const errors = Array.isArray(data?.errors) ? data.errors : [];
+        const returnedOk = new Set(results.map(r => String(r?.symbol || '').toUpperCase()));
+        const returnedErr = new Set(errors.map(e => String(e?.symbol || '').toUpperCase()));
+        for (const sym of cleaned) {
+          if (!returnedOk.has(sym) && !returnedErr.has(sym) && !state.items.has(sym)) {
+            state.items.set(sym, { ok: false, symbol: sym, message: `查詢「${sym}」時未取得結果，請稍後再試。` });
+          }
+        }
+
+        renderAllCards();
+        const okCount = results.length;
+        const errCount = errors.length + cleaned.filter(sym => !returnedOk.has(sym) && !returnedErr.has(sym)).length;
+        if (errCount === 0) {
+          setActionMessage('success', `載入完成，共 ${okCount} 檔。`);
+          setGlobalStatus('追蹤清單已載入');
+        } else {
+          setActionMessage('warn', `載入完成：成功 ${okCount} 檔，失敗 ${Math.max(errors.length, errCount)} 檔（失敗卡片不影響其他資料）。`);
+          setGlobalStatus('部分資料載入失敗');
+        }
+        return data;
+      } catch (err) {
+        console.error('loadQuotesForSymbols error:', err);
+        for (const sym of cleaned) {
+          state.loadingSymbols.delete(sym);
+          state.items.set(sym, { ok: false, symbol: sym, message: '目前連線不穩或後端暫時無法回應，請稍後再試。' });
+        }
+        renderAllCards();
+        setActionMessage('error', '載入追蹤清單失敗：無法連線到後端 API。請確認後端已啟動後重試。');
+        setGlobalStatus('連線失敗');
+        return { ok: false, results: [], errors: [] };
+      }
+    }
+
+    async function refreshCurrentWatchlist() {
+      if (state.isAdding || state.isRefreshing) return;
+      state.isRefreshing = true;
+      setButtonsDisabled(true);
+      setGlobalStatus('重新整理中…');
+      setActionMessage('info', '正在重新整理目前追蹤清單…');
+      try {
+        if (state.order.length === 0) {
+          renderAllCards();
+          setActionMessage('info', '目前沒有追蹤標的，請先新增代碼。');
+          setGlobalStatus('追蹤清單為空');
+        } else {
+          await loadQuotesForSymbols([...state.order], { mode: 'refresh' });
+        }
+      } finally {
+        state.isRefreshing = false;
+        setButtonsDisabled(false);
+      }
+    }
+
+    async function handleAddSymbol() {
+      const inputEl = $('symbolInput');
+      const raw = String(inputEl.value || '').trim();
+      if (!raw) {
+        setActionMessage('error', '請先輸入代碼，例如 0050、2330.TW、VOO、QQQ。');
+        inputEl.focus();
+        return;
+      }
+
+      const normalizedGuess = normalizeDisplaySymbol(raw);
+      if (!isValidSymbolFormat(normalizedGuess)) {
+        setActionMessage('error', `代碼格式不正確：${raw}。請輸入例如 0050、2330.TW、VOO、QQQ。`);
+        inputEl.focus();
+        return;
+      }
+
+      const existing = state.order.includes(normalizedGuess) || state.items.has(normalizedGuess);
+      setActionMessage('info', existing ? `正在更新 ${normalizedGuess}…` : `正在查詢 ${normalizedGuess}…`);
+      setGlobalStatus('查詢中…');
+      state.isAdding = true;
+      setButtonsDisabled(true);
+
+      const hadExistingCard = state.order.includes(normalizedGuess);
+      if (!hadExistingCard) {
+        setCardLoading(normalizedGuess);
+      } else {
+        state.loadingSymbols.add(normalizedGuess);
+      }
+
+      try {
+        const data = await fetchQuotes([raw]);
+        const results = Array.isArray(data?.results) ? data.results : [];
+        const errors = Array.isArray(data?.errors) ? data.errors : [];
+
+        const resultItem = results.find(r => r && r.symbol);
+        const actualSymbol = (resultItem && resultItem.symbol) ? String(resultItem.symbol).toUpperCase() : normalizedGuess;
+
+        clearCardLoading(normalizedGuess);
+        clearCardLoading(actualSymbol);
+
+        if (resultItem && resultItem.ok) {
+          // If guessed placeholder was created but actual differs, clean up guessed placeholder.
+          if (normalizedGuess !== actualSymbol && !hadExistingCard) {
+            state.order = state.order.filter(s => s !== normalizedGuess);
+            state.items.delete(normalizedGuess);
+            state.loadingSymbols.delete(normalizedGuess);
+            destroyChart(normalizedGuess);
+          }
+
+          const isUpdate = state.order.includes(actualSymbol);
+          if (!isUpdate) state.order.push(actualSymbol);
+          state.items.set(actualSymbol, resultItem);
+
+          // Persist watchlist only on success
+          persistWatchlist();
+          renderAllCards();
+
+          setActionMessage('success', isUpdate ? `已更新 ${actualSymbol} 的最新資料（追蹤清單已保留）。` : `已新增 ${actualSymbol}，並已自動存入追蹤清單。`);
+          setGlobalStatus('查詢完成');
+          inputEl.value = '';
+          inputEl.focus();
+          return;
+        }
+
+        // Error case
+        const errMsg = (errors[0] && errors[0].message)
+          || (data && data.message)
+          || `找不到代碼「${normalizedGuess}」，請確認後再試。`;
+        const errSymbol = (errors[0] && errors[0].symbol) ? String(errors[0].symbol).toUpperCase() : normalizedGuess;
+
+        if (!hadExistingCard) {
+          // Remove guessed placeholder if actual error symbol differs
+          if (normalizedGuess !== errSymbol) {
+            state.order = state.order.filter(s => s !== normalizedGuess);
+            state.items.delete(normalizedGuess);
+            destroyChart(normalizedGuess);
+          }
+          if (!state.order.includes(errSymbol)) state.order.push(errSymbol);
+          state.items.set(errSymbol, { ok: false, symbol: errSymbol, message: errMsg });
+          // Do NOT persist failed symbol into watchlist
+          renderAllCards();
+          setActionMessage('error', errMsg + '（未加入追蹤清單）');
+        } else {
+          // Keep existing successful card/data; show error message only.
+          renderAllCards();
+          setActionMessage('error', errMsg + '（已保留原本卡片資料）');
+        }
+        setGlobalStatus('查詢失敗');
+      } catch (err) {
+        console.error('handleAddSymbol error:', err);
+        clearCardLoading(normalizedGuess);
+        if (!hadExistingCard) {
+          if (!state.order.includes(normalizedGuess)) state.order.push(normalizedGuess);
+          state.items.set(normalizedGuess, { ok: false, symbol: normalizedGuess, message: '目前連線不穩，查詢失敗，請稍後再試。' });
+          renderAllCards();
+          setActionMessage('error', '目前連線不穩，查詢失敗，請稍後再試。（未加入追蹤清單）');
+        } else {
+          renderAllCards();
+          setActionMessage('error', '目前連線不穩，查詢失敗，請稍後再試。（已保留原本卡片資料）');
+        }
+        setGlobalStatus('連線失敗');
+      } finally {
+        state.isAdding = false;
+        setButtonsDisabled(false);
+      }
+    }
+
+    async function retrySymbol(symbol) {
+      const sym = String(symbol || '').trim().toUpperCase();
+      if (!sym) return;
+      setActionMessage('info', `正在重試 ${sym}…`);
+      setGlobalStatus('重試中…');
+      setCardLoading(sym);
+      try {
+        const data = await fetchQuotes([sym]);
+        const results = Array.isArray(data?.results) ? data.results : [];
+        const errors = Array.isArray(data?.errors) ? data.errors : [];
+        clearCardLoading(sym);
+        const item = results.find(r => String(r?.symbol || '').toUpperCase() === sym) || results[0];
+        if (item && item.ok) {
+          const actual = String(item.symbol).toUpperCase();
+          state.items.set(actual, item);
+          if (!state.order.includes(actual)) state.order.push(actual);
+          // Retry success means symbol is valid; ensure it's in watchlist
+          if (!state.order.includes(actual)) { /* no-op */ }
+          persistWatchlist();
+          setActionMessage('success', `${actual} 重試成功，已更新。`);
+          setGlobalStatus('重試成功');
+        } else {
+          const msg = (errors[0] && errors[0].message) || `重試失敗：找不到代碼「${sym}」。`;
+          state.items.set(sym, { ok: false, symbol: sym, message: msg });
+          setActionMessage('error', msg);
+          setGlobalStatus('重試失敗');
+        }
+        renderAllCards();
+      } catch (err) {
+        console.error('retrySymbol error:', err);
+        clearCardLoading(sym);
+        state.items.set(sym, { ok: false, symbol: sym, message: '目前連線不穩，重試失敗，請稍後再試。' });
+        renderAllCards();
+        setActionMessage('error', '目前連線不穩，重試失敗，請稍後再試。');
+        setGlobalStatus('連線失敗');
+      }
+    }
+
+    async function loadInitial() {
+      // Determine initial watchlist
+      const hasSaved = !!state._hasSavedWatchlist;
+      if (!hasSaved) {
+        state.order = [...DEFAULT_SYMBOLS];
+        // Persist defaults on first run so future opens/removals behave consistently
+        persistWatchlist();
+      }
+
+      // Apply theme/mode to UI controls (initial render will happen below)
+      applyTheme(state.theme, { rerender: false });
+      applyChangeMode(state.changeMode, { rerender: false });
+      updateLegendDots();
+
+      if (state.order.length === 0) {
+        renderAllCards();
+        setActionMessage('info', '目前沒有追蹤標的，請在上方輸入代碼新增。');
+        setGlobalStatus('追蹤清單為空');
+        return;
+      }
+
+      // Use dashboard endpoint only when loading the exact default set and no saved list? Simpler: always use quotes for current list.
+      // But if it's first run default set, /api/dashboard is equivalent; use it for nice message.
+      if (!hasSaved && arraysEqual(state.order, DEFAULT_SYMBOLS)) {
+        await loadDashboardDefaults();
+      } else {
+        await loadQuotesForSymbols([...state.order], { mode: 'saved' });
+      }
+    }
+
+    function arraysEqual(a, b) {
+      if (a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+      return true;
+    }
+
+    async function loadDashboardDefaults() {
+      setGlobalStatus('載入預設資料中…');
+      setActionMessage('info', '正在載入預設追蹤清單（0050.TW、2330.TW、00878.TW、VOO）…');
+      state.order = [...DEFAULT_SYMBOLS];
+      for (const sym of DEFAULT_SYMBOLS) { state.loadingSymbols.add(sym); state.items.delete(sym); }
+      renderAllCards();
+
+      try {
+        const resp = await fetch('/api/dashboard', { headers: { 'Accept': 'application/json' } });
+        let data = null;
+        try { data = await resp.json(); } catch (_) { data = null; }
+        if (!resp.ok || !data) throw new Error('dashboard_http_error');
+
+        state.loadingSymbols.clear();
+        applyApiResponseToState(data, { keepOrder: true });
+
+        // ensure all defaults present
+        const results = Array.isArray(data?.results) ? data.results : [];
+        const errors = Array.isArray(data?.errors) ? data.errors : [];
+        const okSet = new Set(results.map(r => String(r?.symbol||'').toUpperCase()));
+        const errSet = new Set(errors.map(e => String(e?.symbol||'').toUpperCase()));
+        for (const sym of DEFAULT_SYMBOLS) {
+          if (!okSet.has(sym) && !errSet.has(sym) && !state.items.has(sym)) {
+            state.items.set(sym, { ok:false, symbol:sym, message:`查詢「${sym}」時未取得結果，請稍後再試。` });
+          }
+        }
+        renderAllCards();
+
+        const okCount = results.length;
+        const errCount = errors.length;
+        if (errCount === 0) {
+          setActionMessage('success', `預設清單載入完成，共 ${okCount} 檔。`);
+          setGlobalStatus('預設清單已載入');
+        } else {
+          setActionMessage('warn', `預設清單載入完成：成功 ${okCount} 檔，失敗 ${errCount} 檔（失敗卡片不影響其他資料）。`);
+          setGlobalStatus('部分資料載入失敗');
+        }
+      } catch (err) {
+        console.error('loadDashboardDefaults error:', err);
+        state.loadingSymbols.clear();
+        for (const sym of DEFAULT_SYMBOLS) {
+          state.items.set(sym, { ok: false, symbol: sym, message: '目前連線不穩或後端暫時無法回應，請稍後再試（可按「重新整理清單」重試）。' });
+        }
+        renderAllCards();
+        setActionMessage('error', '載入預設清單失敗：無法連線到後端 API。請確認後端已啟動，然後重試。');
+        setGlobalStatus('連線失敗');
+      }
+    }
+
+    // =========================
+    // Events / Init
+    // =========================
+    function bindEvents() {
+      $('addBtn').addEventListener('click', handleAddSymbol);
+      $('refreshBtn').addEventListener('click', refreshCurrentWatchlist);
+      $('resetDefaultBtn').addEventListener('click', () => {
+        if (state.isAdding || state.isRefreshing) return;
+        setActionMessage('info', '已恢復預設追蹤清單（0050.TW、2330.TW、00878.TW、VOO）。');
+        resetDefaults();
+      });
+
+      $('symbolInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleAddSymbol();
+        }
+      });
+
+      $('themeLightBtn').addEventListener('click', () => { applyTheme('light'); setActionMessage('info', '已切換為護眼淺色風。'); });
+      $('themeDarkBtn').addEventListener('click', () => { applyTheme('dark'); setActionMessage('info', '已切換為深色金融風。'); });
+      $('modeTwBtn').addEventListener('click', () => { applyChangeMode('tw'); setActionMessage('info', '已切換為台股配色（紅漲綠跌）。'); });
+      $('modeUsBtn').addEventListener('click', () => { applyChangeMode('us'); setActionMessage('info', '已切換為美股配色（綠漲紅跌）。'); });
+
+      window.addEventListener('error', (event) => {
+        console.error('Global error:', event.error || event.message);
+        setGlobalStatus('頁面發生錯誤（已攔截）');
+        const msgEl = $('actionMessage');
+        if (msgEl && msgEl.classList.contains('hidden')) {
+          setActionMessage('warn', '頁面剛剛發生一個小錯誤，但已被攔截；現有卡片不受影響。若顯示異常可重新整理頁面。');
+        }
+      });
+      window.addEventListener('unhandledrejection', (event) => {
+        console.error('Unhandled rejection:', event.reason);
+        setGlobalStatus('頁面發生錯誤（已攔截）');
+      });
+    }
+
+    async function init() {
+      updatePageTime();
+      setInterval(updatePageTime, 1000);
+      bindEvents();
+      loadFromStorage();
+      if (!state.storageAvailable) {
+        setActionMessage('warn', '注意：此瀏覽器無法使用 localStorage，自選清單與設定將只在本次開啟期間暫存。');
+      }
+      await loadInitial();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  </script>
+</body>
+</html>
+
